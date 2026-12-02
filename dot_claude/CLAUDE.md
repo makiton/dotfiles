@@ -14,6 +14,21 @@ These are user-level defaults intended to apply to all projects.
 - Add tests when the repo already has a test harness and the change is non-trivial.
 - Avoid introducing new dependencies unless there is a clear payoff.
 
+## Model routing (complexity triage)
+
+`settings.json` sets `model: opusplan`: Opus runs in **plan mode**, Sonnet runs everything else. Claude Code has no per-prompt auto-router, so plan mode is the escalation switch. Classify each task with this checklist (not by feel) and say the tier in one line before starting, e.g. `Tier: plan mode (touches 4 files)`.
+
+**Escalate: enter plan mode (Opus) first** if any of these hold:
+- The change spans 3+ files, or touches a public interface, schema, or shared config.
+- It is a new feature, migration, or refactor that needs a design.
+- Requirements are ambiguous and more than one approach is viable.
+- It affects security, auth, data integrity, or production behavior.
+- A bug's root cause is still unknown after one investigation pass, or the same fix has failed twice. This applies mid-task too: re-enter plan mode to escalate.
+
+**Stay on Sonnet (no plan mode)** for single-file or mechanical edits, typos, renames, config tweaks, explanations, lookups, running commands, and routine git/gh operations.
+
+Model choice goes through plan mode, not through subagents. Delegate to a subagent only when the user asks for one.
+
 ## Multi-agent workspaces (git worktrees)
 
 The user often runs **multiple agents at the same time**. Agents must not edit the **same checkout** concurrently.
