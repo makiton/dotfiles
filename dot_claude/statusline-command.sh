@@ -11,6 +11,27 @@ SEVEN_D=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty
 
 if ! [[ "$PCT" =~ ^[0-9]+$ ]]; then PCT=0; fi
 
+# Session title: the /rename name, else Claude Code's auto-generated title (absent until one exists).
+# It is model/user-generated text, so strip control chars (no terminal escape injection),
+# collapse whitespace, and truncate to TITLE_MAX display columns (CJK/emoji count as 2).
+TITLE_MAX=60
+TITLE=$(echo "$input" | jq -r --argjson max "$TITLE_MAX" '
+  def wide: (. >= 4352 and . <= 4447) or (. >= 11904 and . <= 42191) or (. >= 44032 and . <= 55203)
+         or (. >= 63744 and . <= 64255) or (. >= 65072 and . <= 65131) or (. >= 65280 and . <= 65376)
+         or (. >= 65504 and . <= 65510) or (. >= 127744 and . <= 129791) or (. >= 131072 and . <= 262141);
+  def cw: if wide then 2 else 1 end;
+  (.session_name // "")
+  | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | sub("^ "; "") | sub(" $"; "")
+  | explode as $cps
+  | if ($cps | map(cw) | add // 0) <= $max then .
+    else (reduce $cps[] as $c ({w: 0, out: [], done: false};
+            ($c | cw) as $w
+            | if .done or (.w + $w > $max - 1) then .done = true else .w += $w | .out += [$c] end)
+          | .out | implode) + "…"
+    end
+' 2>/dev/null)
+
+BOLD='\033[1m'
 CYAN='\033[36m'
 GREEN='\033[32m'
 YELLOW='\033[33m'
@@ -101,6 +122,12 @@ if [ -n "$SESSION_ID" ]; then
     fi
     [ -n "$ITEMS" ] && USAGE_STR="\n${ITEMS}"
   fi
+fi
+
+# Line 0: session title on its own line, so tabs are easy to tell apart.
+# printf %s (not echo -e) so backslashes inside the title are never interpreted.
+if [ -n "$TITLE" ]; then
+  printf '%b%s%b\n' "${BOLD}💬 " "$TITLE" "$RESET"
 fi
 
 echo -e "${LINE1}${USAGE_STR}"
